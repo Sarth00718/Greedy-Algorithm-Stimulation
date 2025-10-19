@@ -532,6 +532,155 @@ const ActivitySelectionPage = () => {
           </div>
         </div>
       )}
+
+      {/* Real-Life Application Section */}
+      <div className="bg-white border-2 border-gray-200 rounded-lg p-8">
+        <h2 className="text-2xl font-bold text-gray-800 mb-6">Real-Life Application</h2>
+        
+        <div className="space-y-6">
+          <div>
+            <p className="text-gray-700 leading-relaxed mb-4">
+              The Activity Selection algorithm is fundamental in scheduling and resource allocation tasks. 
+              This greedy approach helps maximize resource utilization by selecting the maximum number of 
+              non-conflicting activities, ensuring optimal use of limited resources.
+            </p>
+            
+            <div className="bg-green-50 p-6 rounded-lg border-l-4 border-green-500">
+              <h3 className="text-lg font-semibold text-gray-800 mb-3">Real-World Example</h3>
+              <p className="text-gray-700 leading-relaxed">
+                <strong>Scheduling & Resource Allocation:</strong> Activity Selection is used in real-life scenarios 
+                such as scheduling meetings in a conference room, allocating classrooms for lectures, or assigning 
+                CPU jobs in an operating system — all while avoiding time conflicts. The algorithm ensures maximum 
+                utilization of the shared resource by selecting the optimal set of non-overlapping activities.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">Visual Example: Conference Room Scheduling</h3>
+            
+            <div className="bg-gradient-to-br from-green-50 to-blue-50 p-6 rounded-lg border-2 border-green-200">
+              <p className="text-sm text-gray-600 mb-4 font-medium">
+                Example: Scheduling meetings in a single conference room
+              </p>
+              
+              {/* Timeline visualization */}
+              <div className="bg-white p-6 rounded-lg border-2 border-gray-200 mb-4">
+                <div className="text-sm font-bold text-gray-700 mb-4">Available Meeting Requests:</div>
+                
+                {/* Time axis */}
+                <div className="flex justify-between text-xs text-gray-500 mb-2 px-2">
+                  <span>9 AM</span>
+                  <span>10 AM</span>
+                  <span>11 AM</span>
+                  <span>12 PM</span>
+                  <span>1 PM</span>
+                  <span>2 PM</span>
+                  <span>3 PM</span>
+                </div>
+                <div className="h-1 bg-gray-300 rounded-full mb-6"></div>
+
+                {/* Meeting requests */}
+                <div className="space-y-3">
+                  {/* Meeting A - Selected */}
+                  <div className="relative h-10">
+                    <div className="absolute left-0 w-1/4 h-full bg-emerald-500 rounded-lg flex items-center justify-center text-white text-xs font-bold border-2 border-emerald-600 shadow-md">
+                      Meeting A (9-10)
+                    </div>
+                    <div className="absolute right-0 text-xs text-emerald-600 font-bold flex items-center h-full">✓ Selected</div>
+                  </div>
+
+                  {/* Meeting B - Rejected (overlaps with A) */}
+                  <div className="relative h-10">
+                    <div className="absolute left-[12%] w-1/3 h-full bg-red-300 rounded-lg flex items-center justify-center text-white text-xs font-bold border-2 border-red-400 opacity-60">
+                      Meeting B (9:30-11)
+                    </div>
+                    <div className="absolute right-0 text-xs text-red-600 font-bold flex items-center h-full">✗ Conflicts</div>
+                  </div>
+
+                  {/* Meeting C - Selected */}
+                  <div className="relative h-10">
+                    <div className="absolute left-[33%] w-1/6 h-full bg-emerald-500 rounded-lg flex items-center justify-center text-white text-xs font-bold border-2 border-emerald-600 shadow-md">
+                      Meeting C (11-12)
+                    </div>
+                    <div className="absolute right-0 text-xs text-emerald-600 font-bold flex items-center h-full">✓ Selected</div>
+                  </div>
+
+                  {/* Meeting D - Rejected (overlaps with C) */}
+                  <div className="relative h-10">
+                    <div className="absolute left-[41%] w-1/4 h-full bg-red-300 rounded-lg flex items-center justify-center text-white text-xs font-bold border-2 border-red-400 opacity-60">
+                      Meeting D (11:30-1)
+                    </div>
+                    <div className="absolute right-0 text-xs text-red-600 font-bold flex items-center h-full">✗ Conflicts</div>
+                  </div>
+
+                  {/* Meeting E - Selected */}
+                  <div className="relative h-10">
+                    <div className="absolute left-[50%] w-1/6 h-full bg-emerald-500 rounded-lg flex items-center justify-center text-white text-xs font-bold border-2 border-emerald-600 shadow-md">
+                      Meeting E (12-1)
+                    </div>
+                    <div className="absolute right-0 text-xs text-emerald-600 font-bold flex items-center h-full">✓ Selected</div>
+                  </div>
+
+                  {/* Meeting F - Selected */}
+                  <div className="relative h-10">
+                    <div className="absolute left-[66%] w-1/4 h-full bg-emerald-500 rounded-lg flex items-center justify-center text-white text-xs font-bold border-2 border-emerald-600 shadow-md">
+                      Meeting F (1-2:30)
+                    </div>
+                    <div className="absolute right-0 text-xs text-emerald-600 font-bold flex items-center h-full">✓ Selected</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Result Summary */}
+              <div className="bg-gradient-to-r from-green-100 to-blue-100 p-4 rounded-lg border-2 border-green-400">
+                <div className="text-center">
+                  <div className="text-sm font-bold text-gray-700 mb-2">Optimal Schedule Result</div>
+                  <div className="text-2xl font-bold text-green-600 mb-2">4 Meetings Scheduled</div>
+                  <div className="text-sm text-gray-700">
+                    Selected: Meeting A, C, E, F (no time conflicts)
+                  </div>
+                  <div className="text-xs text-gray-600 mt-2">
+                    Maximum utilization of conference room achieved!
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 text-sm text-gray-600 bg-gray-50 p-4 rounded-lg">
+              <strong>Key Insight:</strong> By selecting activities that finish earliest, we leave maximum time 
+              available for future activities. This greedy choice guarantees an optimal solution for maximizing 
+              the number of non-overlapping activities.
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-lg font-semibold text-gray-800 mb-3">Other Applications</h3>
+            <ul className="space-y-2 text-gray-700">
+              <li className="flex items-start gap-3">
+                <span className="text-green-600 font-bold mt-1">•</span>
+                <span><strong>Classroom Scheduling:</strong> Allocating classrooms for lectures while avoiding conflicts</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="text-green-600 font-bold mt-1">•</span>
+                <span><strong>CPU Job Scheduling:</strong> Assigning processor time to jobs in operating systems</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="text-green-600 font-bold mt-1">•</span>
+                <span><strong>Event Planning:</strong> Scheduling events in venues with limited availability</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="text-green-600 font-bold mt-1">•</span>
+                <span><strong>Resource Allocation:</strong> Assigning shared resources (machines, equipment) to tasks</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="text-green-600 font-bold mt-1">•</span>
+                <span><strong>Interview Scheduling:</strong> Maximizing number of interviews in a single day</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

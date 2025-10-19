@@ -342,19 +342,181 @@ const Controls = ({
 
 // Tree visualization component
 const TreeView = ({ tree, highlightedNodes = [], mergingNodes = [], animationSpeed = 1000 }) => {
-  const renderNode = (node, x = 400, y = 50, level = 0) => {
+  const nodeRadius = 25;
+  const verticalSpacing = 100;
+  const horizontalSpacing = 80;
+
+  // Calculate positions using post-order traversal for proper spacing
+  const calculatePositions = (node, depth = 0) => {
+    if (!node) return { positions: new Map(), minX: 0, maxX: 0, maxDepth: 0 };
+
+    const positions = new Map();
+    
+    if (!node.left && !node.right) {
+      // Leaf node
+      positions.set(node.id, { x: 0, y: depth * verticalSpacing + 60, depth });
+      return { positions, minX: 0, maxX: 0, maxDepth: depth };
+    }
+
+    // Process children
+    const leftResult = node.left ? calculatePositions(node.left, depth + 1) : { positions: new Map(), minX: 0, maxX: 0, maxDepth: depth };
+    const rightResult = node.right ? calculatePositions(node.right, depth + 1) : { positions: new Map(), minX: 0, maxX: 0, maxDepth: depth };
+
+    // Merge positions from children
+    leftResult.positions.forEach((pos, id) => positions.set(id, pos));
+    rightResult.positions.forEach((pos, id) => positions.set(id, pos));
+
+    // Calculate this node's position
+    let nodeX = 0;
+    if (node.left && node.right) {
+      const leftPos = positions.get(node.left.id);
+      const rightPos = positions.get(node.right.id);
+      nodeX = (leftPos.x + rightPos.x) / 2;
+    } else if (node.left) {
+      const leftPos = positions.get(node.left.id);
+      nodeX = leftPos.x + horizontalSpacing;
+    } else if (node.right) {
+      const rightPos = positions.get(node.right.id);
+      nodeX = rightPos.x - horizontalSpacing;
+    }
+
+    positions.set(node.id, { x: nodeX, y: depth * verticalSpacing + 60, depth });
+
+    const minX = Math.min(
+      nodeX,
+      leftResult.minX + (node.left ? positions.get(node.left.id).x : 0),
+      rightResult.minX + (node.right ? positions.get(node.right.id).x : 0)
+    );
+    const maxX = Math.max(
+      nodeX,
+      leftResult.maxX + (node.left ? positions.get(node.left.id).x : 0),
+      rightResult.maxX + (node.right ? positions.get(node.right.id).x : 0)
+    );
+
+    return { 
+      positions, 
+      minX, 
+      maxX, 
+      maxDepth: Math.max(depth, leftResult.maxDepth, rightResult.maxDepth) 
+    };
+  };
+
+  // Assign x-coordinates to leaves first, then work up
+  const assignLeafPositions = (node, leafIndex = { current: 0 }) => {
+    if (!node) return new Map();
+
+    const positions = new Map();
+
+    if (node.left) {
+      const leftPositions = assignLeafPositions(node.left, leafIndex);
+      leftPositions.forEach((pos, id) => positions.set(id, pos));
+    }
+
+    if (!node.left && !node.right) {
+      // Leaf node - assign sequential position
+      positions.set(node.id, { leafIndex: leafIndex.current, isLeaf: true });
+      leafIndex.current++;
+    }
+
+    if (node.right) {
+      const rightPositions = assignLeafPositions(node.right, leafIndex);
+      rightPositions.forEach((pos, id) => positions.set(id, pos));
+    }
+
+    return positions;
+  };
+
+  // Calculate final positions
+  const getFinalPositions = (node, depth = 0, leafPositions) => {
+    if (!node) return new Map();
+
+    const positions = new Map();
+
+    if (!node.left && !node.right) {
+      // Leaf node
+      const leafInfo = leafPositions.get(node.id);
+      const x = leafInfo.leafIndex * horizontalSpacing;
+      positions.set(node.id, { x, y: depth * verticalSpacing + 60 });
+      return positions;
+    }
+
+    // Process children first
+    const leftPositions = node.left ? getFinalPositions(node.left, depth + 1, leafPositions) : new Map();
+    const rightPositions = node.right ? getFinalPositions(node.right, depth + 1, leafPositions) : new Map();
+
+    leftPositions.forEach((pos, id) => positions.set(id, pos));
+    rightPositions.forEach((pos, id) => positions.set(id, pos));
+
+    // Position parent at midpoint of children
+    let x = 0;
+    if (node.left && node.right) {
+      const leftX = positions.get(node.left.id).x;
+      const rightX = positions.get(node.right.id).x;
+      x = (leftX + rightX) / 2;
+    } else if (node.left) {
+      x = positions.get(node.left.id).x;
+    } else if (node.right) {
+      x = positions.get(node.right.id).x;
+    }
+
+    positions.set(node.id, { x, y: depth * verticalSpacing + 60 });
+    return positions;
+  };
+
+  const leafPositions = tree ? assignLeafPositions(tree) : new Map();
+  const positions = tree ? getFinalPositions(tree, 0, leafPositions) : new Map();
+
+  // Calculate SVG dimensions
+  let minX = Infinity, maxX = -Infinity, maxY = 0;
+  positions.forEach(pos => {
+    minX = Math.min(minX, pos.x);
+    maxX = Math.max(maxX, pos.x);
+    maxY = Math.max(maxY, pos.y);
+  });
+
+  const padding = 100;
+  const svgWidth = positions.size > 0 ? maxX - minX + padding * 2 : 800;
+  const svgHeight = maxY + padding;
+  const offsetX = padding - minX;
+
+  const renderNode = (node) => {
     if (!node) return null;
+
+    const pos = positions.get(node.id);
+    if (!pos) return null;
+
+    const x = pos.x + offsetX;
+    const y = pos.y;
 
     const isHighlighted = highlightedNodes.includes(node.id);
     const isMerging = mergingNodes.includes(node.id);
-    const spacing = Math.max(200 / (level + 1), 50);
 
     return (
       <g key={node.id}>
+        {node.left && (
+          <line
+            x1={x}
+            y1={y + nodeRadius}
+            x2={positions.get(node.left.id).x + offsetX}
+            y2={positions.get(node.left.id).y - nodeRadius}
+            stroke="#666"
+            strokeWidth={2}
+          />
+        )}
+        {node.right && (
+          <line
+            x1={x}
+            y1={y + nodeRadius}
+            x2={positions.get(node.right.id).x + offsetX}
+            y2={positions.get(node.right.id).y - nodeRadius}
+            stroke="#666"
+            strokeWidth={2}
+          />
+        )}
         <motion.circle
           cx={x}
           cy={y}
-          r={25}
+          r={nodeRadius}
           fill={node.isLeaf ? '#e3f2fd' : '#f3e5f5'}
           stroke={isHighlighted ? '#ff5722' : isMerging ? '#4caf50' : '#2196f3'}
           strokeWidth={isHighlighted || isMerging ? 3 : 2}
@@ -367,7 +529,7 @@ const TreeView = ({ tree, highlightedNodes = [], mergingNodes = [], animationSpe
           x={x}
           y={y + 5}
           textAnchor="middle"
-          fontSize="12"
+          fontSize="14"
           fill="#333"
           fontWeight="bold"
         >
@@ -378,38 +540,14 @@ const TreeView = ({ tree, highlightedNodes = [], mergingNodes = [], animationSpe
             x={x}
             y={y - 35}
             textAnchor="middle"
-            fontSize="10"
+            fontSize="11"
             fill="#666"
           >
             File {node.originalIndex}
           </text>
         )}
-        {node.left && (
-          <>
-            <line
-              x1={x}
-              y1={y + 25}
-              x2={x - spacing}
-              y2={y + 80}
-              stroke="#666"
-              strokeWidth={2}
-            />
-            {renderNode(node.left, x - spacing, y + 80, level + 1)}
-          </>
-        )}
-        {node.right && (
-          <>
-            <line
-              x1={x}
-              y1={y + 25}
-              x2={x + spacing}
-              y2={y + 80}
-              stroke="#666"
-              strokeWidth={2}
-            />
-            {renderNode(node.right, x + spacing, y + 80, level + 1)}
-          </>
-        )}
+        {node.left && renderNode(node.left)}
+        {node.right && renderNode(node.right)}
       </g>
     );
   };
@@ -418,12 +556,18 @@ const TreeView = ({ tree, highlightedNodes = [], mergingNodes = [], animationSpe
     <div className="bg-white border-2 border-gray-200 rounded-lg p-8">
       <h2 className="text-2xl font-bold text-gray-800 mb-6">Merge Tree Visualization</h2>
       <div className="overflow-x-auto">
-        <svg width="800" height="400" className="border rounded min-w-full">
+        <svg 
+          width="100%" 
+          height={svgHeight} 
+          viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+          className="border rounded"
+          preserveAspectRatio="xMidYMid meet"
+        >
           {tree && renderNode(tree)}
           {!tree && (
             <text
-              x="400"
-              y="200"
+              x={svgWidth / 2}
+              y={svgHeight / 2}
               textAnchor="middle"
               fontSize="16"
               fill="#666"
@@ -834,6 +978,138 @@ const OptimalMergePatternPage = () => {
         heapArray={heapArray} 
         showHeap={showHeap}
       />
+
+      {/* Real-Life Application Section */}
+      <div className="bg-white border-2 border-gray-200 rounded-lg p-8">
+        <h2 className="text-2xl font-bold text-gray-800 mb-6">Real-Life Application</h2>
+        
+        <div className="space-y-6">
+          <div>
+            <p className="text-gray-700 leading-relaxed mb-4">
+              The Optimal Merge Pattern algorithm is widely used in data processing and file management systems. 
+              This greedy approach ensures efficient resource utilization by minimizing the total computational cost 
+              when combining multiple data sources.
+            </p>
+            
+            <div className="bg-blue-50 p-6 rounded-lg border-l-4 border-blue-500">
+              <h3 className="text-lg font-semibold text-gray-800 mb-3">Real-World Example</h3>
+              <p className="text-gray-700 leading-relaxed">
+                <strong>Search Engines & Databases:</strong> When search engines or databases merge multiple sorted 
+                data files or logs, the Optimal Merge Pattern minimizes total time by merging smaller files first. 
+                This approach is also used in file compression tools and external sorting algorithms where large 
+                datasets that don't fit in memory need to be sorted by merging smaller sorted chunks.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">Visual Example: Merging Files Efficiently</h3>
+            
+            <div className="bg-gradient-to-br from-purple-50 to-blue-50 p-6 rounded-lg border-2 border-purple-200">
+              <p className="text-sm text-gray-600 mb-4 font-medium">
+                Example: Merging three files of sizes 10 MB, 20 MB, and 30 MB
+              </p>
+              
+              {/* Initial State */}
+              <div className="mb-6">
+                <div className="text-sm font-bold text-gray-700 mb-3">Initial Files:</div>
+                <div className="flex gap-4 justify-center items-end">
+                  <div className="text-center">
+                    <div className="w-20 h-16 bg-blue-400 rounded-lg flex items-center justify-center text-white font-bold shadow-md">
+                      10 MB
+                    </div>
+                    <div className="text-xs text-gray-600 mt-2">File A</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="w-20 h-24 bg-blue-400 rounded-lg flex items-center justify-center text-white font-bold shadow-md">
+                      20 MB
+                    </div>
+                    <div className="text-xs text-gray-600 mt-2">File B</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="w-20 h-32 bg-blue-400 rounded-lg flex items-center justify-center text-white font-bold shadow-md">
+                      30 MB
+                    </div>
+                    <div className="text-xs text-gray-600 mt-2">File C</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 1 */}
+              <div className="mb-6 bg-white p-4 rounded-lg border-2 border-green-300">
+                <div className="text-sm font-bold text-green-700 mb-3">Step 1: Merge smallest files (10 MB + 20 MB)</div>
+                <div className="flex gap-4 justify-center items-center">
+                  <div className="flex gap-2 items-end">
+                    <div className="w-16 h-12 bg-blue-300 rounded flex items-center justify-center text-white text-xs font-bold opacity-50">10</div>
+                    <span className="text-2xl text-green-600 font-bold">+</span>
+                    <div className="w-16 h-20 bg-blue-300 rounded flex items-center justify-center text-white text-xs font-bold opacity-50">20</div>
+                  </div>
+                  <span className="text-2xl text-gray-600 font-bold">→</span>
+                  <div className="w-20 h-28 bg-green-400 rounded-lg flex items-center justify-center text-white font-bold shadow-md">
+                    30 MB
+                  </div>
+                  <span className="text-lg text-gray-600 ml-4">Cost: 30 MB</span>
+                </div>
+              </div>
+
+              {/* Step 2 */}
+              <div className="mb-4 bg-white p-4 rounded-lg border-2 border-green-300">
+                <div className="text-sm font-bold text-green-700 mb-3">Step 2: Merge result with remaining file (30 MB + 30 MB)</div>
+                <div className="flex gap-4 justify-center items-center">
+                  <div className="flex gap-2 items-end">
+                    <div className="w-20 h-28 bg-green-300 rounded flex items-center justify-center text-white text-sm font-bold opacity-50">30</div>
+                    <span className="text-2xl text-green-600 font-bold">+</span>
+                    <div className="w-20 h-28 bg-blue-300 rounded flex items-center justify-center text-white text-sm font-bold opacity-50">30</div>
+                  </div>
+                  <span className="text-2xl text-gray-600 font-bold">→</span>
+                  <div className="w-24 h-36 bg-purple-500 rounded-lg flex items-center justify-center text-white font-bold shadow-md">
+                    60 MB
+                  </div>
+                  <span className="text-lg text-gray-600 ml-4">Cost: 60 MB</span>
+                </div>
+              </div>
+
+              {/* Total Cost */}
+              <div className="bg-gradient-to-r from-green-100 to-blue-100 p-4 rounded-lg border-2 border-green-400">
+                <div className="text-center">
+                  <div className="text-sm font-bold text-gray-700 mb-2">Total Merge Cost (Optimal)</div>
+                  <div className="text-3xl font-bold text-green-600">30 + 60 = 90 MB</div>
+                  <div className="text-xs text-gray-600 mt-2">
+                    (Compare to non-optimal: merging 20+30 first, then +10 = 50 + 60 = 110 MB)
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 text-sm text-gray-600 bg-gray-50 p-4 rounded-lg">
+              <strong>Key Insight:</strong> By always merging the smallest files first, we minimize the total 
+              processing cost. Larger files are involved in fewer merge operations, reducing overall computational overhead.
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-lg font-semibold text-gray-800 mb-3">Other Applications</h3>
+            <ul className="space-y-2 text-gray-700">
+              <li className="flex items-start gap-3">
+                <span className="text-blue-600 font-bold mt-1">•</span>
+                <span><strong>External Sorting:</strong> Sorting massive datasets that don't fit in memory by merging sorted runs</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="text-blue-600 font-bold mt-1">•</span>
+                <span><strong>Huffman Coding:</strong> Building optimal prefix codes for data compression</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="text-blue-600 font-bold mt-1">•</span>
+                <span><strong>Network Packet Merging:</strong> Efficiently combining data packets in network protocols</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="text-blue-600 font-bold mt-1">•</span>
+                <span><strong>Database Query Optimization:</strong> Merging sorted result sets from multiple indexes</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };
